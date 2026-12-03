@@ -17,3 +17,4 @@ start until a release moves them out.
 At release time, `tito` moves the content of this directory into the
 proper `<old-version>-to-<new-version>` directory and tags the release.
 Do not create versioned upgrade directories by hand.
+
