@@ -1,0 +1,84 @@
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: Apache-2.0
+
+name: Python backend unit tests with PostgreSQL
+
+on:
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+    paths:
+      - 'python/**'
+      - 'client/rhel/spacewalk-client-tools/**'
+      - 'susemanager-utils/testing/**'
+      - '.github/workflows/backend-unittests-pgsql.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend_unittests_pgsql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 #v5.0.0
+      # The script Jenkins runs for backend_unittests_pgsql: the CI images
+      # with PostgreSQL, with the main Python version and with Python 3.6
+      - name: Run the Python backend unit tests
+        run: |
+          script=susemanager-utils/testing/automation/backend-unittest-pgsql.sh
+          "$script" && exit 0
+          # No test report: a download failed before any test ran, once more
+          ls python/spacewalk/reports/*.xml > /dev/null 2>&1 && exit 1
+          echo "::warning::No test ran, probably a failed download: trying once more"
+          "$script"
+      - name: Summarize the results
+        if: always()
+        run: |
+          python3 - <<'EOF'
+          import glob
+          import os
+          import xml.etree.ElementTree as ET
+
+          tests = skipped = 0
+          failed = []
+          reports = glob.glob("python/spacewalk/reports/*.xml")
+          for report in reports:
+              for suite in ET.parse(report).getroot().iter("testsuite"):
+                  tests += int(suite.get("tests", 0))
+                  skipped += int(suite.get("skipped", 0))
+                  for case in suite.iter("testcase"):
+                      if case.find("failure") is not None or case.find("error") is not None:
+                          failed.append(f"{case.get('classname')}.{case.get('name')}")
+
+          lines = ["## Python backend unit tests", ""]
+          if not reports:
+              lines.append("No test report: the tests did not run, see the log.")
+          else:
+              lines.append(f"Report files: {len(reports)}, tests: {tests}, skipped: {skipped}, "
+                           f"failed: {len(failed)}.")
+              if failed:
+                  lines += ["", "Failed tests:", ""]
+                  lines += [f"- `{name}`" for name in sorted(failed)[:50]]
+          text = "\n".join(lines) + "\n"
+          print(text)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(text)
+          EOF
+      - name: Archive the test reports
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 #v5.0.0
+        with:
+          name: backend-test-results
+          path: python/spacewalk/reports
+          retention-days: 7
+          if-no-files-found: warn
