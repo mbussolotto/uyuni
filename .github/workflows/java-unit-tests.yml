@@ -1,0 +1,78 @@
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: Apache-2.0
+
+name: Java unit tests
+
+on:
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+    paths:
+      - 'java/**'
+      - 'susemanager-utils/testing/**'
+      - '.github/workflows/java-unit-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  java_unit_tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 #v5.0.0
+      # The script mounts these folders in its container: created here, they
+      # belong to the runner user instead of root
+      - name: Create the cache folders of the tests
+        run: mkdir -p ~/.obs-to-maven-cache/repository java/.obs-to-maven-cache java/buildconf/ivy/repository
+      # The script Jenkins runs for java_pgsql_tests: it starts the CI image
+      # with PostgreSQL, builds the schema and runs the ant target test-pr
+      - name: Run the Java unit tests
+        run: susemanager-utils/testing/automation/java-unittests-pgsql.sh
+      - name: Summarize the results
+        if: always()
+        run: |
+          python3 - <<'EOF'
+          import glob
+          import os
+          import xml.etree.ElementTree as ET
+
+          counts = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
+          failed = []
+          reports = glob.glob("java/test-results/TEST-*.xml")
+          for report in reports:
+              suite = next(ET.iterparse(report, events=("start",)))[1]
+              for key in counts:
+                  counts[key] += int(suite.get(key, 0))
+              if int(suite.get("failures", 0)) or int(suite.get("errors", 0)):
+                  failed.append(suite.get("name"))
+
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write("## Java unit tests\n\n")
+              if not reports:
+                  summary.write("No test report: the tests did not run, see the log.\n")
+              else:
+                  summary.write(f"{len(reports)} test classes, {counts['tests']} tests, "
+                                f"{counts['failures']} failures, {counts['errors']} errors, "
+                                f"{counts['skipped']} skipped.\n")
+                  if failed:
+                      summary.write("\nFailed classes:\n\n")
+                      summary.writelines(f"- `{name}`\n" for name in sorted(failed))
+          EOF
+      - name: Archive the test reports
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 #v5.0.0
+        with:
+          name: java-test-results
+          path: java/test-results
+          retention-days: 7
+          if-no-files-found: warn
