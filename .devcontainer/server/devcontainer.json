@@ -2,7 +2,8 @@
   // For people, not for AI agents: privileged, with systemd and podman to
   // run the stable Uyuni server, and the test database next to it
   "name": "Uyuni Dev Server (no agents)",
-  "dockerComposeFile": "docker-compose.yml",
+  // TEST ONLY: built until ghcr.io has the image
+  "dockerComposeFile": ["docker-compose.yml", "docker-compose.build.yml"],
   "service": "uyuni-dev",
   "workspaceFolder": "/workspaces/uyuni",
 
