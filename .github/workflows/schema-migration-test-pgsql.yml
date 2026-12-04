@@ -10,6 +10,7 @@ on:
       - opened
       - reopened
       - synchronize
+      - ready_for_review
     paths:
       - 'schema/spacewalk/**'
       - 'susemanager-utils/testing/**'
@@ -25,6 +26,7 @@ concurrency:
 
 jobs:
   schema_migration_test_pgsql:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
