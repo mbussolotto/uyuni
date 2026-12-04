@@ -28,6 +28,12 @@ inputs:
     description: The workflows that are not reported, separated by commas
     required: false
     default: ''
+  label:
+    description: >-
+      The label of the pull requests whose checks have all passed: set when they have, removed as soon as they are not
+      all green. Empty for none.
+    required: false
+    default: tests-passed
 
 runs:
   using: composite
@@ -41,5 +47,6 @@ runs:
         HEAD_BRANCH: ${{ inputs.head-branch }}
         HEAD_SHA: ${{ inputs.head-sha }}
         EXCLUDE: ${{ inputs.exclude }}
+        LABEL: ${{ inputs.label }}
         ACTION_PATH: ${{ github.action_path }}
       run: python3 "$ACTION_PATH/pr_checks_report.py" "$REPOSITORY" "$HEAD_OWNER" "$HEAD_BRANCH" "$HEAD_SHA"
