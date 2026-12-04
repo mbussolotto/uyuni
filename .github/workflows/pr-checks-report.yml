@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: Apache-2.0
+
+name: Report the PR checks
+
+# Runs from the default branch with the right to comment, so it must never check out or run the code of the pull
+# request: pr_checks_report.py only reads the GitHub API.
+on:
+  workflow_run:
+    workflows:
+      - Java unit tests with PostgreSQL
+      - Python backend unit tests with PostgreSQL
+      - Schema migration tests with PostgreSQL
+      - Schema migration tests with PostgreSQL for reportdb
+      - spacecmd unit tests
+      - susemanager unit tests
+    types:
+      - completed
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+
+# The checks of a commit can finish together: one report at a time
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  report:
+    if: ${{ github.event.workflow_run.event == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 #v5.0.0
+      - name: Comment on the pull request when all its checks have finished
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: python3 .github/scripts/pr_checks_report.py "$REPOSITORY" "$HEAD_OWNER" "$HEAD_BRANCH" "$HEAD_SHA"
