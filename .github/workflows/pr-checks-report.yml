@@ -8,7 +8,7 @@ name: Report the PR checks
 # request: the action only reads the GitHub API. The acceptance tests take an hour and have their own
 # feedback: they are not reported. A workflow that is new has to be added to this list.
 on:
-  workflow_run:
+  workflow_run:  # zizmor: ignore[dangerous-triggers] it never runs code of the pull request
     workflows:
       - Changelogs
       - Check Entrypoint Executable Bit
@@ -56,6 +56,8 @@ jobs:
     steps:
       - name: Check out the default branch
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 #v5.0.0
+        with:
+          persist-credentials: false
       - name: Comment on the pull request when all its checks have finished
         uses: ./.github/actions/pr-checks-report
         with:
