@@ -140,3 +140,5 @@ System Groups:
   all_linux_systems
   all_linux_VMs
   rhel5-i386
+
+A demo line: this change has no changelog entry.
