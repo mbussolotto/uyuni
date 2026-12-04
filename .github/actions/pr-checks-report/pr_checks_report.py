@@ -9,6 +9,8 @@
 Usage: pr_checks_report.py REPOSITORY HEAD_OWNER HEAD_BRANCH HEAD_SHA
 
 The workflows that are not reported, separated by commas, are in the variable EXCLUDE.
+The label of the pull requests whose checks all passed is in LABEL (tests-passed by default, none if empty):
+it is set when every check has passed, and removed as soon as they are not all green.
 It never runs code of the pull request: it only reads the GitHub API.
 """
 
@@ -21,6 +23,8 @@ import sys
 MARKER = "<!-- uyuni-pr-checks-report -->"
 MAX_FAILURES = 10
 MAX_BODY = 60000
+LABEL_COLOR = "0e8a16"
+LABEL_DESCRIPTION = "The checks of the last commit have all passed"
 FAILED = ("failure", "timed_out", "startup_failure", "action_required")
 # What a failed step prints that helps: a message, a test, a lint or a license finding
 INTERESTING = re.compile(
@@ -180,6 +184,38 @@ def build_report(repo, pull, runs):
     return body
 
 
+def set_label(repo, pull, label, wanted):
+    """Set or remove the label of a pull request, when it is not already so"""
+    if not label or wanted == any(item["name"] == label for item in pull["labels"]):
+        return
+    action = "add" if wanted else "remove"
+    if os.environ.get("DRY_RUN"):
+        print(f"Would {action} the label {label}")
+        return
+    number = pull["number"]
+    if wanted:
+        known = subprocess.run(
+            ["gh", "api", f"repos/{repo}/labels/{label}"],
+            capture_output=True,
+            check=False,
+        )
+        if known.returncode != 0:
+            gh(
+                "api",
+                f"repos/{repo}/labels",
+                "-f",
+                f"name={label}",
+                "-f",
+                f"color={LABEL_COLOR}",
+                "-f",
+                f"description={LABEL_DESCRIPTION}",
+            )
+        gh("api", f"repos/{repo}/issues/{number}/labels", "-f", f"labels[]={label}")
+    else:
+        gh("api", "-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{label}")
+    print(f"The label {label} is " + ("set" if wanted else "removed"))
+
+
 def post(repo, number, body):
     """Create the comment, or update the one of an earlier commit"""
     comments = api(f"repos/{repo}/issues/{number}/comments?per_page=100")
@@ -216,11 +252,13 @@ def main():
         for name in os.environ.get("EXCLUDE", "").split(",")
         if name.strip()
     }
+    label = os.environ.get("LABEL", "tests-passed")
     pull = find_pull_request(repo, owner, branch, sha)
     if pull is None:
         print("No open pull request has this commit as its head: nothing to report")
         return 0
     if pull["draft"]:
+        set_label(repo, pull, label, False)
         print("The pull request is a draft: nothing to report")
         return 0
     runs = latest_runs(repo, sha, excluded)
@@ -229,6 +267,7 @@ def main():
         return 0
     unfinished = [name for name, run in runs.items() if run["status"] != "completed"]
     if unfinished:
+        set_label(repo, pull, label, False)
         print(
             "Still running, the last one to finish reports: "
             + ", ".join(sorted(unfinished))
@@ -237,8 +276,10 @@ def main():
     body = build_report(repo, pull, runs)
     if os.environ.get("DRY_RUN"):
         print(body)
-        return 0
-    post(repo, pull["number"], body)
+    else:
+        post(repo, pull["number"], body)
+    passed = all(run["conclusion"] == "success" for run in runs.values())
+    set_label(repo, pull, label, passed)
     return 0
 
 
