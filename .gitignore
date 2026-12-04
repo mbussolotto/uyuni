@@ -125,3 +125,6 @@ AGENTS_CUSTOM.md
 
 # Handover documents of the agents (handover skill)
 /handover_*.md
+
+# Git worktrees created in the sandbox devcontainer
+/.worktrees/
