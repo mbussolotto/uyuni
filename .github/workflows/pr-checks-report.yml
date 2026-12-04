@@ -5,16 +5,37 @@
 name: Report the PR checks
 
 # Runs from the default branch with the right to comment, so it must never check out or run the code of the pull
-# request: pr_checks_report.py only reads the GitHub API.
+# request: pr_checks_report.py only reads the GitHub API. The acceptance tests take an hour and have their own
+# feedback: they are not reported. A workflow that is new has to be added to this list.
 on:
   workflow_run:
     workflows:
+      - Changelogs
+      - Check Entrypoint Executable Bit
+      - Check if translation is required
+      - Checksum checks
+      - Cucumber dry run
+      - Frontend build
+      - Frontend lint
+      - Frontend Typescript compilation
+      - Frontend unit tests
+      - Git Checks
+      - Helm Chart CI
+      - Java checkstyle
+      - Java Microservices Maven Build
       - Java unit tests with PostgreSQL
       - Python backend unit tests with PostgreSQL
+      - Python checkstyle and unit tests
+      - REUSE Compliance Check
+      - RuboCop
+      - Run unit tests for susemanager-sls
       - Schema migration tests with PostgreSQL
       - Schema migration tests with PostgreSQL for reportdb
+      - Search server compile
+      - ShellCheck
       - spacecmd unit tests
       - susemanager unit tests
+      - Verify DONE checkboxes
     types:
       - completed
 
@@ -42,4 +63,5 @@ jobs:
           HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          EXCLUDE: TestFlow, Acceptance tests feedback trigger, PR event trigger
         run: python3 .github/scripts/pr_checks_report.py "$REPOSITORY" "$HEAD_OWNER" "$HEAD_BRANCH" "$HEAD_SHA"
