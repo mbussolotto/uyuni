@@ -122,3 +122,6 @@ schema/reportdb/postgres/views/common/
 
 # Local agent instructions
 AGENTS_CUSTOM.md
+
+# Handover documents of the agents (handover skill)
+/handover_*.md
