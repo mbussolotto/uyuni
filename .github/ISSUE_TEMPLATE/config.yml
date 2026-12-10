@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 SUSE LLC
+#
+# SPDX-License-Identifier: Apache-2.0
+
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/uyuni-project/uyuni/security/advisories/new
+    about: Issues are public. Report a vulnerability privately here, and do not open an issue.

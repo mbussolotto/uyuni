@@ -10,6 +10,14 @@ body:
     attributes:
       value: |
         Thank you for taking the time to report a bug report in [Uyuni](https://www.uyuni-project.org). Before you proceed, please ensure that there is no [issue](https://github.com/uyuni-project/uyuni/issues) for the bug yet.
+
+        **Issues are public: do not report a security vulnerability here.** [Report it privately](https://github.com/uyuni-project/uyuni/security/advisories/new) instead, see the [security policy](https://github.com/uyuni-project/uyuni/security/policy).
+  - type: checkboxes
+    attributes:
+      label: Security
+      options:
+        - label: This is not a security vulnerability
+          required: true
   - type: textarea
     attributes:
       label: Problem description

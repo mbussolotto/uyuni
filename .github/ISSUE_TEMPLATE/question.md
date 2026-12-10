@@ -11,6 +11,8 @@ assignees: ''
 
 ---
 
+<!-- Issues are public: do not report a security vulnerability here. Report it privately: https://github.com/uyuni-project/uyuni/security/advisories/new -->
+
 # Question
 
 _What do you want to know about Uyuni?_
