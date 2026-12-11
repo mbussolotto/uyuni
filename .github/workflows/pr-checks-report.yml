@@ -24,6 +24,7 @@ on:
       - Java checkstyle
       - Java Microservices Maven Build
       - Java unit tests with PostgreSQL
+      - Linked issue
       - Python backend unit tests with PostgreSQL
       - Python checkstyle and unit tests
       - REUSE Compliance Check
