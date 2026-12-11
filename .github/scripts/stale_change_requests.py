@@ -34,7 +34,7 @@ query($owner: String!, $name: String!, $after: String) {
         number
         isDraft
         reviewDecision
-        author { login }
+        author { login __typename }
         reviews(last: 50) { nodes { state submittedAt author { login } } }
         comments(last: 30) { nodes { createdAt body author { login } } }
         timelineItems(last: 100, itemTypes: [PULL_REQUEST_COMMIT, REVIEW_REQUESTED_EVENT,
@@ -79,7 +79,8 @@ def requested_since(pull):
 
 
 def last_answer(pull, since):
-    """The last thing the author did after the request, or the request itself"""
+    """The last thing the author did after the request, or the request itself: the warnings
+    of this script do not count, as the author may be the bot that writes them"""
     author = login(pull["author"])
     dates = [since]
     for item in pull["timelineItems"]["nodes"]:
@@ -93,7 +94,7 @@ def last_answer(pull, since):
     dates += [
         when(c["createdAt"])
         for c in pull["comments"]["nodes"]
-        if login(c["author"]) == author
+        if login(c["author"]) == author and MARKER not in c["body"]
     ]
     return max(dates)
 
@@ -121,9 +122,10 @@ def decide(pull, now, warn_days, close_days):
 def message(action, pull, idle, warn_days, close_days):
     """The comment of the warning or of the closing"""
     author = login(pull["author"])
+    mention = "" if (pull["author"] or {}).get("__typename") == "Bot" else f"@{author} "
     if action == "warn":
         return (
-            f"{MARKER}\n@{author} the changes requested in this pull request have had no answer for "
+            f"{MARKER}\n{mention}the changes requested in this pull request have had no answer for "
             f"{idle} days. It will be closed in {close_days - warn_days} days, unless you push a "
             "change, reply here or ask for a new review."
         )
