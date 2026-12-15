@@ -8,7 +8,7 @@ name: Report the PR checks
 # request: the action only reads the GitHub API. The acceptance tests take an hour: the comment does
 # not wait for them, it shows that they run and is updated when they finish. A workflow that is new has to
 # be added to this list. A push to a pull request removes tests-passed at once, also when conflicts stop its
-# checks, which pull_request_target still sees.
+# checks, which pull_request_target still sees; a push to master finds the pull requests it makes conflict.
 on:
   workflow_run:  # zizmor: ignore[dangerous-triggers] it never runs code of the pull request
     workflows:
@@ -50,16 +50,22 @@ on:
       - reopened
       - ready_for_review
       - converted_to_draft
+  push:
+    branches:
+      - master
 
 permissions:
   actions: read
   contents: read
   pull-requests: write
+  statuses: write
 
-# The checks of a commit can finish together: one report at a time
+# The checks of a commit can finish together: one report at a time. A newer push to master replaces the
+# scan of the older one.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
-  cancel-in-progress: false
+  group: >-
+    ${{ github.workflow }}-${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   report:
@@ -79,6 +85,7 @@ jobs:
             ${{ github.event.workflow_run.head_repository.owner.login || github.event.pull_request.head.repo.owner.login }}
           head-branch: ${{ github.event.workflow_run.head_branch || github.event.pull_request.head.ref }}
           head-sha: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
+          base: ${{ github.event_name == 'push' && github.ref_name || '' }}
           token: ${{ github.token }}
           exclude: Acceptance tests feedback trigger, PR event trigger
           acceptance: TestFlow

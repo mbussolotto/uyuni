@@ -5,8 +5,9 @@
 name: Report the checks of a pull request
 description: >-
   Comment on a pull request with its checks: that they run since a push, then the ones that failed, with the failed
-  step and what it printed. For a workflow on the default branch (workflow_run or pull_request_target): it never runs
-  code of the pull request, it only reads the GitHub API.
+  step and what it printed, and the commands to rebase it when it has conflicts. For a workflow on the default branch
+  (workflow_run, pull_request_target or a push to the base branch): it never runs code of the pull request, it only
+  reads the GitHub API.
 
 inputs:
   repository:
@@ -14,15 +15,24 @@ inputs:
     required: true
   head-owner:
     description: The owner of the repository the pull request comes from
-    required: true
+    required: false
+    default: ''
   head-branch:
     description: The branch the pull request comes from
-    required: true
+    required: false
+    default: ''
   head-sha:
     description: The commit the checks ran for
-    required: true
+    required: false
+    default: ''
+  base:
+    description: >-
+      After a push to this branch, instead of one pull request: report the open pull requests into it that have to
+      be rebased now, or do not have to anymore
+    required: false
+    default: ''
   token:
-    description: A token that can read the runs and write comments
+    description: A token that can read the runs, write comments and set commit statuses
     required: true
   exclude:
     description: The workflows that are not reported, separated by commas
@@ -52,6 +62,7 @@ runs:
         HEAD_OWNER: ${{ inputs.head-owner }}
         HEAD_BRANCH: ${{ inputs.head-branch }}
         HEAD_SHA: ${{ inputs.head-sha }}
+        BASE: ${{ inputs.base }}
         EXCLUDE: ${{ inputs.exclude }}
         ACCEPTANCE: ${{ inputs.acceptance }}
         LABEL: ${{ inputs.label }}
