@@ -7,7 +7,8 @@ name: Report the PR checks
 # Runs from the default branch with the right to comment, so it must never check out or run the code of the pull
 # request: the action only reads the GitHub API. The acceptance tests take an hour: the comment does
 # not wait for them, it shows that they run and is updated when they finish. A workflow that is new has to
-# be added to this list.
+# be added to this list. A push to a pull request removes tests-passed at once, also when conflicts stop its
+# checks, which pull_request_target still sees.
 on:
   workflow_run:  # zizmor: ignore[dangerous-triggers] it never runs code of the pull request
     workflows:
@@ -42,6 +43,13 @@ on:
       - Verify DONE checkboxes
     types:
       - completed
+  pull_request_target:  # zizmor: ignore[dangerous-triggers] it never runs code of the pull request
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+      - converted_to_draft
 
 permissions:
   actions: read
@@ -50,25 +58,27 @@ permissions:
 
 # The checks of a commit can finish together: one report at a time
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.workflow_run.head_sha }}
+  group: ${{ github.workflow }}-${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
   cancel-in-progress: false
 
 jobs:
   report:
-    if: ${{ github.event.workflow_run.event == 'pull_request' }}
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out the default branch
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 #v5.0.0
         with:
           persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
       - name: Comment on the pull request when all its checks have finished
         uses: ./.github/actions/pr-checks-report
         with:
           repository: ${{ github.repository }}
-          head-owner: ${{ github.event.workflow_run.head_repository.owner.login }}
-          head-branch: ${{ github.event.workflow_run.head_branch }}
-          head-sha: ${{ github.event.workflow_run.head_sha }}
+          head-owner: >-
+            ${{ github.event.workflow_run.head_repository.owner.login || github.event.pull_request.head.repo.owner.login }}
+          head-branch: ${{ github.event.workflow_run.head_branch || github.event.pull_request.head.ref }}
+          head-sha: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
           token: ${{ github.token }}
           exclude: Acceptance tests feedback trigger, PR event trigger
           acceptance: TestFlow
