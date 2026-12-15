@@ -509,6 +509,8 @@ def report(repo, pull, excluded, acceptance, label, trigger=0, forced=False):
     runs = {name: run for name, run in runs.items() if name not in acceptance}
     unfinished = [name for name, run in runs.items() if run["status"] != "completed"]
     waiting = any(run["conclusion"] == WAITING for run in {**runs, **slow}.values())
+    # TEST ONLY: the pull requests with the label test-waiting count as waiting
+    waiting = waiting or any(item["name"] == "test-waiting" for item in pull["labels"])
     labelled = any(item["name"] == label for item in pull["labels"])
     # The check of a new commit that finished first says that the checks run, and so does any
     # of a pull request still marked as passed; the last one reports

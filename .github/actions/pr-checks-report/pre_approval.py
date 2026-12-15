@@ -74,7 +74,11 @@ def api_list(path, expression):
 def waiting_head_shas(repo):
     """The head commits of the pull requests whose runs wait for the approval of a maintainer"""
     path = f"repos/{repo}/actions/runs?status=action_required&event=pull_request&per_page=100"
-    return set(api_list(path, ".workflow_runs[].head_sha"))
+    shas = set(api_list(path, ".workflow_runs[].head_sha"))
+    # TEST ONLY: the pull requests with the label test-waiting count as waiting
+    for number in api_list(f"repos/{repo}/issues?labels=test-waiting&state=open&per_page=100", ".[].number"):
+        shas.add(gh("api", f"repos/{repo}/pulls/{number}", "--jq", ".head.sha").strip())
+    return shas
 
 
 def fingerprint(pull, retry=False):
