@@ -652,3 +652,4 @@ log "Done: $OUT"
 echo
 echo "Summary:"
 sed 's/^/   /' < "$SUMMARY"
+# changed: the checksum no longer matches
