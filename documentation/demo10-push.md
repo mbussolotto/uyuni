@@ -5,3 +5,4 @@ SPDX-License-Identifier: Apache-2.0
 -->
 
 DEMO10: a push removes tests-passed at once.
+Second commit: tests-passed goes when its first check finishes, and comes back when all pass.
