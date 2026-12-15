@@ -243,7 +243,8 @@ def waiting_report(repo, pull, reason, results=()):
         "The checks that build and run its code wait for the approval of a maintainer."
     )
     if failed:
-        summary = f"❌ {len(failed)} of {len(results)} checks failed. {waits}"
+        total = len(failed) + len(passed)
+        summary = f"❌ {len(failed)} of {total} checks failed. {waits}"
     elif passed:
         summary = f"✅ The {len(passed)} checks that only read it passed. {waits}"
     else:
@@ -442,10 +443,11 @@ def set_approval_status(repo, sha, results, url):
     """The status Before approval: the checks that only read the pull request, which run while the
     others wait; none when they do not wait"""
     wanted = None
-    if results:
+    ran = [name for name, problems in results or [] if problems is not None]
+    if ran:
         failed = [name for name, problems in results if problems]
         state = "failure" if failed else "success"
-        total = len(results)
+        total = len(ran)
         wanted = (
             state,
             f"{len(failed)} of {total} checks failed; the others wait for the approval",

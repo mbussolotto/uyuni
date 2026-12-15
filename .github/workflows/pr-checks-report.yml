@@ -73,8 +73,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the tools of the checks before the approval
-        if: ${{ github.event_name != 'workflow_run' }}
-        run: |
+        run: |  # TEST ONLY: also for the reports of a finished check
           python3 -m venv "$RUNNER_TEMP/tools"
           "$RUNNER_TEMP/tools/bin/pip" install --quiet "reuse~=5.0" "python-bugzilla~=3.2.0" requests
       - name: Comment on the pull request when all its checks have finished

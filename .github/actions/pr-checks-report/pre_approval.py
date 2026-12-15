@@ -41,6 +41,8 @@ SCRIPTS = (
     ("Signed commits", ".github/scripts/signed_commits.py", []),
 )
 STORES = {}
+# TEST ONLY: nobody counts as a member, as in the workflow of the check, to check the rule on the fork
+os.environ["INTERNAL_ROLES"] = ""
 
 
 class Skipped(Exception):
