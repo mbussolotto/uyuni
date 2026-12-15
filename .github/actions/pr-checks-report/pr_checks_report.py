@@ -412,7 +412,7 @@ def set_status(repo, sha, context, wanted, cleared, url):
     statuses = api(f"repos/{repo}/commits/{sha}/statuses?per_page=100")
     latest = next((s for s in statuses if s["context"] == context), None)
     if wanted is None:
-        if not (latest and latest["state"] == "failure"):
+        if not latest or latest["description"] == cleared:
             return
         wanted = ("success", cleared)
     state, description = wanted
