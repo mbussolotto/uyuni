@@ -25,6 +25,12 @@ inputs:
     description: The commit the checks ran for
     required: false
     default: ''
+  run-id:
+    description: >-
+      The run whose end started the report: when it is the first check of the commit to finish, the comment says that
+      the checks run
+    required: false
+    default: ''
   base:
     description: >-
       Instead of one pull request, after a push to this branch or on a schedule: report the open pull requests into
@@ -62,6 +68,7 @@ runs:
         HEAD_OWNER: ${{ inputs.head-owner }}
         HEAD_BRANCH: ${{ inputs.head-branch }}
         HEAD_SHA: ${{ inputs.head-sha }}
+        RUN_ID: ${{ inputs.run-id }}
         BASE: ${{ inputs.base }}
         EXCLUDE: ${{ inputs.exclude }}
         ACCEPTANCE: ${{ inputs.acceptance }}

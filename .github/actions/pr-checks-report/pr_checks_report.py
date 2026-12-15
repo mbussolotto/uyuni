@@ -14,7 +14,7 @@ The slow ones, the acceptance tests, are in ACCEPTANCE: the comment does not wai
 that they run and is updated when they finish, and a failure of one is a failure of the pull request.
 The label of the pull requests whose checks all passed is in LABEL (tests-passed by default, none if empty):
 it is set when every check has passed, and removed as soon as they are not all green. When the first check
-of a new commit finishes, the comment says that they run.
+of a new commit finishes, the comment says that they run: the run that started the report is in RUN_ID.
 A pull request with conflicts, or behind its base when the branch rules require it to be up to date, gets
 the label needs-rebase, a failed status Rebase and, in the comment, the commands to rebase it. With BASE,
 after a push to that branch or every hour, the open pull requests into it whose need for a rebase changed
@@ -413,9 +413,10 @@ def post(repo, number, body):
     return json.loads(comment)["html_url"]
 
 
-def report(repo, pull, excluded, acceptance, label, forced=False):
+def report(repo, pull, excluded, acceptance, label, trigger=0, forced=False):
     """Comment on an open pull request with the checks of its head, set its labels and status;
-    forced, after a scan, also while its checks run"""
+    trigger is the run whose end started the report, forced (a scan) reports also while the
+    checks run"""
     if pull["draft"]:
         set_label(repo, pull, label, False)
         set_label(repo, pull, REBASE_LABEL, False)
@@ -430,10 +431,11 @@ def report(repo, pull, excluded, acceptance, label, forced=False):
     runs = {name: run for name, run in runs.items() if name not in acceptance}
     unfinished = [name for name, run in runs.items() if run["status"] != "completed"]
     labelled = any(item["name"] == label for item in pull["labels"])
-    # The first check of a new commit to finish, or a pull request still marked as passed,
-    # says that the checks run; the last one reports
-    first = len(runs) - len(unfinished) == 1
-    if unfinished and not (forced or first or labelled):
+    # The check of a new commit that finished first says that the checks run, and so does any
+    # of a pull request still marked as passed; the last one reports
+    finished = [run for run in runs.values() if run["status"] == "completed"]
+    first = min(finished, key=lambda run: (run["updated_at"], run["id"]), default=None)
+    if unfinished and not (forced or labelled or (first and first["id"] == trigger)):
         print(
             "Still running, the last one to finish reports: "
             + ", ".join(sorted(unfinished))
@@ -541,7 +543,7 @@ def main():
     if pull is None:
         print("No open pull request has this commit as its head: nothing to report")
         return 0
-    report(repo, pull, excluded, acceptance, label)
+    report(repo, pull, excluded, acceptance, label, int(os.environ.get("RUN_ID") or 0))
     return 0
 
 
