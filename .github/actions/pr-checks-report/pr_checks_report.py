@@ -13,11 +13,12 @@ The workflows that are not reported, separated by commas, are in the variable EX
 The slow ones, the acceptance tests, are in ACCEPTANCE: the comment does not wait for them, it shows
 that they run and is updated when they finish, and a failure of one is a failure of the pull request.
 The label of the pull requests whose checks all passed is in LABEL (tests-passed by default, none if empty):
-it is set when every check has passed, and removed as soon as they are not all green. Until the checks of
-a new commit finish, the comment says that they run.
+it is set when every check has passed, and removed as soon as they are not all green. When the first check
+of a new commit finishes, the comment says that they run.
 A pull request with conflicts, or behind its base when the branch rules require it to be up to date, gets
 the label needs-rebase, a failed status Rebase and, in the comment, the commands to rebase it. With BASE,
-after a push to that branch, the open pull requests into it whose need for a rebase changed are reported.
+after a push to that branch or every hour, the open pull requests into it whose need for a rebase changed
+are reported, which also covers a push with conflicts, when GitHub runs no check, and drafts lose the labels.
 It never runs code of the pull request: it only reads the GitHub API.
 """
 
@@ -412,8 +413,9 @@ def post(repo, number, body):
     return json.loads(comment)["html_url"]
 
 
-def report(repo, pull, excluded, acceptance, label):
-    """Comment on an open pull request with the checks of its head, set its labels and status"""
+def report(repo, pull, excluded, acceptance, label, forced=False):
+    """Comment on an open pull request with the checks of its head, set its labels and status;
+    forced, after a scan, also while its checks run"""
     if pull["draft"]:
         set_label(repo, pull, label, False)
         set_label(repo, pull, REBASE_LABEL, False)
@@ -421,15 +423,17 @@ def report(repo, pull, excluded, acceptance, label):
         return
     sha = pull["head"]["sha"]
     runs = latest_runs(repo, sha, excluded)
+    if not runs and not forced:
+        print("No check ran for this commit")
+        return
     slow = {name: run for name, run in runs.items() if name in acceptance}
     runs = {name: run for name, run in runs.items() if name not in acceptance}
     unfinished = [name for name, run in runs.items() if run["status"] != "completed"]
-    # Since the push, the comment says that the checks run
-    if os.environ.get("EVENT_NAME") == "workflow_run" and not runs:
-        print("No check ran for this commit")
-        return
-    if os.environ.get("EVENT_NAME") == "workflow_run" and unfinished:
-        set_label(repo, pull, label, False)
+    labelled = any(item["name"] == label for item in pull["labels"])
+    # The first check of a new commit to finish, or a pull request still marked as passed,
+    # says that the checks run; the last one reports
+    first = len(runs) - len(unfinished) == 1
+    if unfinished and not (forced or first or labelled):
         print(
             "Still running, the last one to finish reports: "
             + ", ".join(sorted(unfinished))
@@ -439,14 +443,14 @@ def report(repo, pull, excluded, acceptance, label):
     if pull["state"] != "open" or pull["head"]["sha"] != sha:
         print("The pull request changed meanwhile: its next event reports it")
         return
-    if runs and not unfinished:
+    if unfinished or not runs:
+        body = running_report(repo, pull, runs, reason)
+        passed = False
+    else:
         body = build_report(repo, pull, runs, slow, reason)
         passed = not reason and all(
             run["conclusion"] == "success" for run in {**runs, **slow}.values()
         )
-    else:
-        body = running_report(repo, pull, runs, reason)
-        passed = False
     url = None
     if os.environ.get("DRY_RUN"):
         print(body)
@@ -458,8 +462,9 @@ def report(repo, pull, excluded, acceptance, label):
 
 
 def scan(repo, base, excluded, acceptance, label):
-    """After a push to the base branch: report the open pull requests into it whose need
-    for a rebase changed, once GitHub has computed again whether they can be merged"""
+    """After a push to the base branch, or every hour: report the open pull requests into it
+    whose need for a rebase changed, once GitHub has computed again whether they can be
+    merged, and the drafts that still have a label"""
     owner, name = repo.split("/")
     pulls = None
     for _ in range(4):
@@ -486,26 +491,32 @@ def scan(repo, base, excluded, acceptance, label):
             print("GitHub did not list the pull requests: " + error.stderr[:200])
             continue
         pulls = [json.loads(line) for line in output.splitlines() if line]
-        pulls = [pull for pull in pulls if not pull["isDraft"]]
-        unknown = [pull for pull in pulls if pull["mergeable"] == "UNKNOWN"]
+        unknown = [
+            pull
+            for pull in pulls
+            if not pull["isDraft"] and pull["mergeable"] == "UNKNOWN"
+        ]
         if not unknown:
             break
         print(f"GitHub computes whether {len(unknown)} pull requests can be merged")
     if pulls is None:
         sys.exit("GitHub did not list the pull requests")
     for pull in pulls:
-        if pull["mergeable"] == "UNKNOWN":
-            continue
+        names = {item["name"] for item in pull["labels"]["nodes"]}
         needed = (
             pull["mergeable"] == "CONFLICTING" or pull["mergeStateStatus"] == "BEHIND"
         )
-        labelled = any(item["name"] == REBASE_LABEL for item in pull["labels"]["nodes"])
-        if needed != labelled:
+        if pull["isDraft"]:
+            state = "a draft" if names & {label, REBASE_LABEL} else None
+        elif pull["mergeable"] != "UNKNOWN" and needed != (REBASE_LABEL in names):
+            state = "to rebase" if needed else "rebased"
+        else:
+            state = None
+        if state:
             number = pull["number"]
-            print(f"Pull request {number}: " + ("to rebase" if needed else "rebased"))
-            report(
-                repo, api(f"repos/{repo}/pulls/{number}"), excluded, acceptance, label
-            )
+            print(f"Pull request {number}: {state}")
+            pull = api(f"repos/{repo}/pulls/{number}")
+            report(repo, pull, excluded, acceptance, label, forced=True)
     print(f"Checked {len(pulls)} pull requests into {base}")
 
 

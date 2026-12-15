@@ -4,10 +4,10 @@
 
 name: Report the checks of a pull request
 description: >-
-  Comment on a pull request with its checks: that they run since a push, then the ones that failed, with the failed
-  step and what it printed, and the commands to rebase it when it has conflicts. For a workflow on the default branch
-  (workflow_run, pull_request_target or a push to the base branch): it never runs code of the pull request, it only
-  reads the GitHub API.
+  Comment on a pull request with its checks: that they run, then the ones that failed, with the failed step and what
+  it printed, and the commands to rebase it when it has conflicts. For a workflow on the default branch, run by
+  workflow_run, or for the rebases by a push to the base branch and a schedule: it never runs code of the pull request,
+  it only reads the GitHub API.
 
 inputs:
   repository:
@@ -27,8 +27,8 @@ inputs:
     default: ''
   base:
     description: >-
-      After a push to this branch, instead of one pull request: report the open pull requests into it that have to
-      be rebased now, or do not have to anymore
+      Instead of one pull request, after a push to this branch or on a schedule: report the open pull requests into
+      it that have to be rebased now, or do not have to anymore, and remove the labels of the drafts
     required: false
     default: ''
   token:
@@ -66,6 +66,6 @@ runs:
         EXCLUDE: ${{ inputs.exclude }}
         ACCEPTANCE: ${{ inputs.acceptance }}
         LABEL: ${{ inputs.label }}
-        EVENT_NAME: ${{ github.event_name }}
         ACTION_PATH: ${{ github.action_path }}
+        PYTHONUNBUFFERED: 1
       run: python3 "$ACTION_PATH/pr_checks_report.py" "$REPOSITORY" "$HEAD_OWNER" "$HEAD_BRANCH" "$HEAD_SHA"
