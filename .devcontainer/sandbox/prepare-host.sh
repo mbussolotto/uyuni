@@ -20,6 +20,9 @@ state="$HOME/.cache/uyuni-sandbox/workspaces$workspace"
 # Credentials for the AI provider, empty when it needs none
 mkdir -p "$HOME/.config/uyuni-sandbox/credentials"
 
+# Weblate key, empty when there is none
+mkdir -p "$HOME/.config/uyuni-sandbox/weblate"
+
 # Files for the agents, mounted read-only at /inputs
 inputs=${UYUNI_INPUTS:-$HOME/uyuni-inputs}
 mkdir -p "$inputs"

@@ -18,3 +18,5 @@
 ^/home/dev/\.opencode/node_modules/
 ^/home/dev/\.sonarlint/
 ^/home/dev/\.vscode-server/
+# The Weblate key, mounted on purpose
+^/home/dev/\.weblate/

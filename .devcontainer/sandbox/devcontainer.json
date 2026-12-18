@@ -52,6 +52,9 @@
     "GIT_CONFIG_VALUE_3": "git@github.com:",
     "GIT_CONFIG_KEY_4": "url.https://github.com/.insteadOf",
     "GIT_CONFIG_VALUE_4": "ssh://git@github.com/",
+    // wlc: the Weblate server, and the key if there is one
+    "WLC_URL": "https://l10n.opensuse.org/api/",
+    "XDG_CONFIG_DIRS": "/etc/xdg:/home/dev/.weblate",
     "OPENCODE_CONFIG_DIR": "/home/dev/.opencode",
     // Keeps .claude.json in the volume of Claude Code
     "CLAUDE_CONFIG_DIR": "/home/dev/.claude"
@@ -97,6 +100,8 @@
     "source=uyuni-sandbox-sonarlint,target=/home/dev/.sonarlint,type=volume",
     // Credentials for the AI provider, if it needs a file (README.md)
     "source=${localEnv:HOME}/.config/uyuni-sandbox/credentials,target=/home/dev/.credentials,type=bind,readonly",
+    // Weblate key, empty when there is none
+    "source=${localEnv:HOME}/.config/uyuni-sandbox/weblate,target=/home/dev/.weblate,type=bind,readonly",
     // Read-only: git on the host runs what it finds in the repository, and a
     // rebuild runs .devcontainer, and neither shows in a diff (prepare-host.sh)
     "source=${localEnv:HOME}/.cache/uyuni-sandbox/workspaces${localWorkspaceFolder}/dotgit,target=${containerWorkspaceFolder}/.git,type=bind,readonly",

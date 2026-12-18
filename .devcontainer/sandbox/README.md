@@ -160,8 +160,8 @@ with one worktree per branch.
 ### Network
 
 By default the agents reach only the domains of `allowlist` and their
-subdomains: the registries, GitHub, the VS Code marketplace and SonarQube
-Cloud. The AI provider is not among them: add its domains with
+subdomains: the registries, GitHub, the VS Code marketplace, SonarQube Cloud
+and Weblate. The AI provider is not among them: add its domains with
 `SANDBOX_ALLOW_DOMAINS` ([AI providers](#ai-providers)). Other names do not
 resolve. Add the domains you need rather than the whole internet, which is not
 for untrusted work.
@@ -333,6 +333,24 @@ the container cannot reach: start it on the address of
 container shows it), for example `OLLAMA_HOST=172.17.0.1` with the default
 network of docker.
 
+## Weblate key
+
+For the `uyuni-translations` skill, `wlc` (the Weblate client) is installed
+and `l10n.opensuse.org` is allowed. The key is optional: without it the agent
+hands over the `wlc` commands. To give it one, copy your `wlc` configuration
+(see the skill) into the directory of its own, which is mounted read-only at
+`/home/dev/.weblate`, and recreate the container:
+
+```bash
+install -m 600 ~/.config/weblate ~/.config/uyuni-sandbox/weblate/weblate
+```
+
+The agents are told not to read the file, but their shell runs as `dev`, like
+`wlc`: a hijacked agent can copy the key, lock components and commit, push or
+pull translations as you. Give the key only when you run that skill, remove
+the file afterwards, and revoke the key in your Weblate profile: removing the
+file does not take back a copy.
+
 ## What the sandbox protects
 
 An agent can be turned against you by prompt injection: instructions hidden in
@@ -382,7 +400,7 @@ break outside the workspace.
   no rules. They are a safety net against mistakes, not a protection. What
   protects you is that the container holds no secrets but the ones you hand
   over, which `access.sh` checks at every start. The agents can read those: the
-  credentials directory and their own sign-ins.
+  credentials directory, the Weblate key and their own sign-ins.
 - The agents can read and change everything in the workspace, including the
   ignored files the host runs later: `web/node_modules`, `java/repository`,
   build output, `.vscode`. Review the changes, and do not run builds on the
@@ -435,7 +453,7 @@ Set these in the environment of the host before the container is created
 | File | Purpose |
 | --- | --- |
 | `Containerfile` | stages `toolchain`, `sandbox` (this devcontainer) and `server` (`../server`) |
-| `prepare-host.sh` | runs on the host before the start: the credentials and inputs directories, the read-only git mounts, the check that no worktree is inside the checkout |
+| `prepare-host.sh` | runs on the host before the start: the credentials, Weblate and inputs directories, the read-only git mounts, the check that no worktree is inside the checkout |
 | `sandbox-start` | the command of the container, run as root: the firewall, dnsmasq, and the removal of the SSH agent sockets of VS Code |
 | `init-firewall.sh` | the firewall and the dnsmasq configuration |
 | `access.sh` | the checks at start |

@@ -89,6 +89,11 @@ RUN zypper -n install --no-recommends bind-utils dnsmasq iproute2 ipset iptables
     if rpm -q gpg2 >/dev/null; then rpm --erase --nodeps gpg2; fi && \
     zypper -n clean -a
 
+# wlc, for the translations skill
+RUN python3 -m venv /opt/wlc && \
+    /opt/wlc/bin/pip install --no-cache-dir "wlc>=3,<4" && \
+    ln -s /opt/wlc/bin/wlc /usr/local/bin/wlc
+
 # Installed as root, so that dev cannot change them
 RUN npm install --global \
         "@anthropic-ai/claude-code@${SANDBOX_CLAUDE_CODE_VERSION}" \
